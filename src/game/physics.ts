@@ -21,11 +21,16 @@ export const PHYSICS = {
   JUMP_BUFFER: 0.13,
   HOOK_COOLDOWN: 0.22,
   HOOK_MIN_AIR_FOR_HOLD: 0.06,
-  SWING_MIN_TANGENTIAL: 225,
-  SWING_MAX_TANGENTIAL: 580,
-  SWING_PUMP: 110,
-  RELEASE_VX_BOOST: 1.08,
-  RELEASE_LIFT_VY: -70,
+  SWING_GRAVITY_SCALE: 0.34,
+  SWING_MIN_TANGENTIAL: 320,
+  SWING_TARGET_TANGENTIAL: 390,
+  SWING_MAX_TANGENTIAL: 560,
+  SWING_DRIVE_ACCEL: 540,
+  SWING_REEL_TARGET: 118,
+  SWING_REEL_SPEED: 145,
+  RELEASE_VX_BOOST: 1.12,
+  RELEASE_LIFT_VY: -180,
+  RELEASE_MIN_UP_VY: -560,
   CRUMBLE_SHAKE_TIME: 0.38,
   CRUMBLE_RESPAWN_TIME: 2.6,
   PARTICLE_POOL_SIZE: 160,
@@ -230,9 +235,10 @@ export function findNearestEligibleHook(world: SimWorld): string | null {
     const dy = hook.y - py;
     const dist = Math.hypot(dx, dy);
     if (dist <= hook.radius) {
-      // Slightly prefer hooks ahead of or above the runner
+      // Prefer hooks ahead of and above the runner so vertical climbs naturally grab the next upper ring
       const aheadBias = dx * p.dir >= -30 ? 0.85 : 1.05;
-      const score = dist * aheadBias;
+      const aboveBias = dy <= -15 ? 0.72 : 1.35;
+      const score = dist * aheadBias * aboveBias;
       if (score < bestScore) {
         bestScore = score;
         bestId = hook.id;
@@ -260,11 +266,14 @@ function attachToHook(world: SimWorld, hookId: string): boolean {
   const ty = Math.cos(angle);
   let vTan = p.vx * tx + p.vy * ty;
 
-  // Ensure a snappy, responsive swing momentum in the natural travel direction
-  if (Math.abs(vTan) < PHYSICS.SWING_MIN_TANGENTIAL) {
-    const preferredSign =
-      Math.abs(vTan) > 25 ? Math.sign(vTan) : dy >= 0 ? -p.dir : p.dir;
-    vTan = (preferredSign || 1) * PHYSICS.SWING_MIN_TANGENTIAL;
+  // When latching from below or level with the hook, always swing forward in the runner's travel direction
+  // (moving right -> counter-clockwise under-and-up-right; moving left -> clockwise under-and-up-left)
+  const forwardSign = dy >= -24 ? -p.dir : p.dir;
+  const speedMag = Math.max(PHYSICS.SWING_MIN_TANGENTIAL, Math.min(PHYSICS.SWING_TARGET_TANGENTIAL, Math.hypot(p.vx, p.vy) * 0.72));
+  if (dy >= -24) {
+    vTan = forwardSign * speedMag;
+  } else if (Math.abs(vTan) < PHYSICS.SWING_MIN_TANGENTIAL) {
+    vTan = (Math.abs(vTan) > 25 ? Math.sign(vTan) : forwardSign) * PHYSICS.SWING_MIN_TANGENTIAL;
   }
 
   p.hookId = hook.id;
@@ -301,13 +310,15 @@ function releaseHook(world: SimWorld): void {
   p.hookCooldown = PHYSICS.HOOK_COOLDOWN;
   p.hookId = null;
 
-  // Crisp tangential launch assist
+  // Crisp tangential launch assist so releasing on an upward arc vaults cleanly to higher ledges
   p.vx *= PHYSICS.RELEASE_VX_BOOST;
-  if (Math.abs(p.vx) < PHYSICS.RUN_SPEED * 0.78) {
-    p.vx = p.dir * PHYSICS.RUN_SPEED * 0.92;
+  if (Math.abs(p.vx) < PHYSICS.RUN_SPEED * 0.82) {
+    p.vx = p.dir * PHYSICS.RUN_SPEED * 0.96;
   }
-  if (p.vy < 120) {
-    p.vy = Math.max(-620, p.vy + PHYSICS.RELEASE_LIFT_VY);
+  if (p.vy < 60) {
+    p.vy = Math.max(-640, Math.min(p.vy + PHYSICS.RELEASE_LIFT_VY, PHYSICS.RELEASE_MIN_UP_VY));
+  } else if (p.vy < 140) {
+    p.vy = p.vy - 90;
   }
   p.scaleX = 0.88;
   p.scaleY = 1.14;
@@ -599,19 +610,28 @@ function stepPlayerSwinging(world: SimWorld, dt: number, input: InputState): voi
     return;
   }
 
-  // Gently reel in if rope is longer than 135px so floor clearance feels heroic
-  if (p.ropeLength > 130) {
-    p.ropeLength = Math.max(130, p.ropeLength - 65 * dt);
+  // Smoothly reel in to a nimble orbit radius so the runner clears floors & tight shafts effortlessly
+  if (p.ropeLength > PHYSICS.SWING_REEL_TARGET) {
+    p.ropeLength = Math.max(PHYSICS.SWING_REEL_TARGET, p.ropeLength - PHYSICS.SWING_REEL_SPEED * dt);
   }
 
-  // Pendulum angular acceleration: +g * cos(angle) / L
-  const gravityAlpha = (PHYSICS.GRAVITY * Math.cos(p.ropeAngle)) / p.ropeLength;
-  const pumpDir = p.angularVel >= 0 ? 1 : -1;
-  const pumpAlpha = (pumpDir * PHYSICS.SWING_PUMP) / p.ropeLength;
+  // Energized Roper pendulum physics: weighted feel without stalling halfway up the arc
+  const gravityAlpha =
+    (PHYSICS.GRAVITY * PHYSICS.SWING_GRAVITY_SCALE * Math.cos(p.ropeAngle)) / p.ropeLength;
+  const currTan = p.angularVel * p.ropeLength;
+  const swingSign = currTan >= 0 ? 1 : -1;
+  const driveAlpha =
+    Math.abs(currTan) < PHYSICS.SWING_TARGET_TANGENTIAL
+      ? (swingSign * PHYSICS.SWING_DRIVE_ACCEL) / p.ropeLength
+      : 0;
 
-  p.angularVel += (gravityAlpha + pumpAlpha) * dt;
-  // Gentle damping to keep arcs smooth
-  p.angularVel *= Math.pow(0.985, dt * 60);
+  p.angularVel += (gravityAlpha + driveAlpha) * dt;
+  p.angularVel *= Math.pow(0.992, dt * 60);
+
+  const minAngVel = (PHYSICS.SWING_MIN_TANGENTIAL * 0.75) / p.ropeLength;
+  if (Math.abs(p.angularVel) < minAngVel) {
+    p.angularVel = swingSign * minAngVel;
+  }
 
   const maxAngVel = PHYSICS.SWING_MAX_TANGENTIAL / p.ropeLength;
   p.angularVel = Math.max(-maxAngVel, Math.min(maxAngVel, p.angularVel));
@@ -622,7 +642,7 @@ function stepPlayerSwinging(world: SimWorld, dt: number, input: InputState): voi
   const nextX = nextCx - p.w * 0.5;
   const nextY = nextCy - p.h * 0.5;
 
-  // Check collision against solid blocks while swinging
+  // Check collision against solid blocks while swinging (one-way ledges pass through freely)
   const solids = collectSolidRects(world);
   let blocked = false;
   for (const item of solids) {
@@ -634,8 +654,9 @@ function stepPlayerSwinging(world: SimWorld, dt: number, input: InputState): voi
   }
 
   if (blocked) {
-    // Bounce off wall cleanly during swing
-    p.angularVel = -p.angularVel * 0.6;
+    // Pull rope slightly shorter if scraping floor/wall, and reverse cleanly
+    p.ropeLength = Math.max(58, p.ropeLength - 10);
+    p.angularVel = -p.angularVel * 0.75;
     world.events.push({ type: 'turn' });
     emitBurst(world, p.x + p.w * 0.5, p.y + p.h * 0.5, 4, '#CFC4B0', 40, 100, 'dust', 140);
   } else {

@@ -103,7 +103,7 @@ export const LEVELS: LevelDefinition[] = [
       { id: 'h1-1', ...pt(10, 5.2), radius: 178 },
     ],
     coins: [
-      { id: 'c1-1', ...pt(10, 7.6) },
+      { id: 'c1-1', ...pt(10, 7.1) },
       { id: 'c1-2', ...pt(14.5, 8.8) },
       { id: 'c1-3', ...pt(18.5, 6.4) },
     ],
@@ -163,16 +163,16 @@ export const LEVELS: LevelDefinition[] = [
     deathY: 14.8 * TILE,
     tutorialHint: '撞到墙壁会自动折返，借助绳索逐层攀高',
     platforms: [
-      rect(0, 1, 1, 13),
-      rect(21, 1, 1, 13),
+      rect(0, 1.5, 1, 12.5),
+      rect(21, 1.5, 1, 12.5),
       // Full ground floor
       rect(1, 13, 20, 2),
-      // Mid-right ledge
-      rect(13, 9.5, 8, 1),
-      // Upper-left ledge
-      rect(1, 6.5, 8, 1),
-      // Top-right crown ledge
-      rect(12, 4.0, 9, 0.8, true),
+      // Mid-right ledge (one-way, 2.8 tiles above ground — reachable by jump OR rope swing!)
+      rect(13, 10.2, 8, 0.7, true),
+      // Upper-left ledge (one-way, 3.0 tiles above mid-right)
+      rect(1, 7.2, 8.6, 0.7, true),
+      // Top-right crown ledge (one-way, 2.2 tiles above upper-left)
+      rect(12, 5.0, 9, 0.7, true),
     ],
     bouncePads: [],
     crumbleBlocks: [],
@@ -180,14 +180,14 @@ export const LEVELS: LevelDefinition[] = [
     movingPlatforms: [],
     saws: [],
     hooks: [
-      { id: 'h3-1', ...pt(10.5, 8.6), radius: 185 },
-      { id: 'h3-2', ...pt(10.5, 4.8), radius: 185 },
+      { id: 'h3-1', ...pt(10.5, 9.2), radius: 195 },
+      { id: 'h3-2', ...pt(10.5, 4.7), radius: 205 },
     ],
     coins: [
       { id: 'c3-1', ...pt(17, 11.8) },
-      { id: 'c3-2', ...pt(16.5, 8.2) },
-      { id: 'c3-3', ...pt(4.5, 5.2) },
-      { id: 'c3-4', ...pt(16.5, 2.7) },
+      { id: 'c3-2', ...pt(16.5, 8.9) },
+      { id: 'c3-3', ...pt(4.5, 5.9) },
+      { id: 'c3-4', ...pt(16.5, 3.7) },
     ],
   },
 
@@ -207,34 +207,34 @@ export const LEVELS: LevelDefinition[] = [
     platforms: [
       rect(0, 1, 1, 13),
       rect(1, 12, 8, 2),
-      // Tall central wall divider
-      rect(9, 7, 2, 7),
+      // Tall central wall divider (cleanly cleared by bounce pad + hook)
+      rect(9, 8.0, 2, 6),
       // Right lower court
       rect(11, 12, 7, 2),
       // Far right high deck
-      rect(20, 7.5, 5, 6.5),
+      rect(20, 8.0, 5, 6),
       rect(25, 1, 1, 13),
       // High bridge over divider
-      rect(12, 5.2, 5, 0.6, true),
+      rect(12, 5.4, 5, 0.6, true),
     ],
     bouncePads: [
-      { x: 6.2 * TILE, y: 11.65 * TILE, w: 1.8 * TILE, h: 0.35 * TILE, power: -840 },
-      { x: 15.2 * TILE, y: 11.65 * TILE, w: 1.8 * TILE, h: 0.35 * TILE, power: -840 },
+      { x: 5.4 * TILE, y: 11.65 * TILE, w: 1.8 * TILE, h: 0.35 * TILE, power: -860 },
+      { x: 14.8 * TILE, y: 11.65 * TILE, w: 1.8 * TILE, h: 0.35 * TILE, power: -860 },
     ],
     crumbleBlocks: [],
     spikes: [],
     movingPlatforms: [],
     saws: [],
     hooks: [
-      { id: 'h4-1', ...pt(10, 3.6), radius: 175 },
-      { id: 'h4-2', ...pt(18.5, 4.4), radius: 172 },
+      { id: 'h4-1', ...pt(10, 4.0), radius: 185 },
+      { id: 'h4-2', ...pt(18.5, 4.6), radius: 185 },
     ],
     coins: [
-      { id: 'c4-1', ...pt(7.1, 7.5) },
-      { id: 'c4-2', ...pt(10, 5.8) },
-      { id: 'c4-3', ...pt(14.5, 4.0) },
-      { id: 'c4-4', ...pt(14.0, 10.8) },
-      { id: 'c4-5', ...pt(22.5, 6.2) },
+      { id: 'c4-1', ...pt(6.8, 7.6) },
+      { id: 'c4-2', ...pt(10, 6.2) },
+      { id: 'c4-3', ...pt(14.5, 4.1) },
+      { id: 'c4-4', ...pt(13.5, 10.8) },
+      { id: 'c4-5', ...pt(22.5, 6.7) },
     ],
   },
 

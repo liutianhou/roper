@@ -241,21 +241,23 @@ test('Level 1 full playthrough from spawn collects all 3 coins and triggers vict
   const shelf = world.level.platforms.find((p) => p.oneWay)!;
   const hook = world.hooks[0];
 
-  for (let i = 0; i < 420 && world.status === 'active'; i++) {
+  for (let i = 0; i < 600 && world.status === 'active'; i++) {
     const p = world.player;
     const px = p.x + p.w * 0.5;
     let input: InputState = NO_INPUT;
 
     if (p.hookId) {
       // Release once swung past hook moving right
-      if (p.vx > 0 && px > hook.x + 58) {
+      if (p.vx > 0 && px > hook.x + 50) {
         input = { held: false, justPressed: false, justReleased: true };
       } else {
         input = { held: true, justPressed: false, justReleased: false };
       }
     } else if (p.grounded) {
       const beforeStep = p.dir === 1 && px > 280 && px < 325;
-      const beforeShelf = p.dir === 1 && px > shelf.x - 45 && px < shelf.x + 15 && p.y > shelf.y;
+      const needShelfCoin = !world.coins.find((c) => c.id === 'c1-3')!.collected;
+      const beforeShelf =
+        needShelfCoin && p.dir === 1 && px > shelf.x - 45 && px < shelf.x + 15 && p.y > shelf.y;
       if (beforeStep || beforeShelf) {
         input = { held: true, justPressed: true, justReleased: false };
       }
@@ -272,4 +274,112 @@ test('Level 1 full playthrough from spawn collects all 3 coins and triggers vict
   assert.equal(world.coinsCollected, 3, `Expected all 3 coins collected, got ${world.coinsCollected}`);
   assert.equal(world.status, 'victory_beat', 'Collecting all 3 coins in Level 1 should trigger victory');
 });
+
+test('Level 3 grapple swing climbs cleanly from ground to mid-right, upper-left, and top crown ledges', () => {
+  const world = createWorld(getLevelById(3));
+  const h1 = world.hooks[0];
+  const h2 = world.hooks[1];
+
+  // 1) From ground floor near center shaft, jump and hold onto h3-1 to swing UP onto mid-right ledge (row 10.2)
+  world.player.x = h1.x - 90;
+  world.player.y = 13 * 48 - world.player.h;
+  world.player.dir = 1;
+  world.player.vx = PHYSICS.RUN_SPEED;
+  world.player.vy = 0;
+  world.player.grounded = true;
+
+  let reachedMidRight = false;
+  for (let i = 0; i < 180; i++) {
+    const p = world.player;
+    let input: InputState = NO_INPUT;
+    if (i === 0) {
+      input = { held: true, justPressed: true, justReleased: false };
+    } else if (p.hookId) {
+      if (p.vx > 80 && p.vy < -60) {
+        input = { held: false, justPressed: false, justReleased: true };
+      } else {
+        input = { held: true, justPressed: false, justReleased: false };
+      }
+    } else if (!p.grounded && p.y > 10.2 * 48) {
+      input = { held: true, justPressed: false, justReleased: false };
+    }
+    stepSimulation(world, 1 / 60, input);
+    if (p.grounded && Math.abs(p.y + p.h - 10.2 * 48) < 2 && p.x > 12.5 * 48) {
+      reachedMidRight = true;
+      break;
+    }
+  }
+  assert.equal(reachedMidRight, true, 'Player must be able to swing/climb onto Level 3 mid-right ledge');
+
+  // 2) From mid-right ledge running left, jump & swing on h3-2 to land on upper-left ledge (row 7.2)
+  world.player.x = 13.5 * 48;
+  world.player.y = 10.2 * 48 - world.player.h;
+  world.player.dir = -1;
+  world.player.vx = -PHYSICS.RUN_SPEED;
+  world.player.vy = 0;
+  world.player.grounded = true;
+  world.player.lastHookId = null;
+  world.player.hookCooldown = 0;
+
+  let reachedUpperLeft = false;
+  let releasedStep2 = false;
+  for (let i = 0; i < 180; i++) {
+    const p = world.player;
+    let input: InputState = NO_INPUT;
+    if (i === 0) {
+      input = { held: true, justPressed: true, justReleased: false };
+    } else if (p.hookId) {
+      if (p.vx < -80 && p.vy < -160) {
+        releasedStep2 = true;
+        input = { held: false, justPressed: false, justReleased: true };
+      } else {
+        input = { held: true, justPressed: false, justReleased: false };
+      }
+    } else if (!releasedStep2 && !p.grounded && p.y > 7.2 * 48) {
+      input = { held: true, justPressed: false, justReleased: false };
+    }
+    stepSimulation(world, 1 / 60, input);
+    if (p.grounded && Math.abs(p.y + p.h - 7.2 * 48) < 2 && p.x < 9.8 * 48) {
+      reachedUpperLeft = true;
+      break;
+    }
+  }
+  assert.equal(reachedUpperLeft, true, 'Player must be able to climb onto Level 3 upper-left ledge');
+
+  // 3) From upper-left ledge running right, swing on h3-2 to reach top crown ledge (row 5.0)
+  world.player.x = 8.2 * 48;
+  world.player.y = 7.2 * 48 - world.player.h;
+  world.player.dir = 1;
+  world.player.vx = PHYSICS.RUN_SPEED;
+  world.player.vy = 0;
+  world.player.grounded = true;
+  world.player.lastHookId = null;
+  world.player.hookCooldown = 0;
+
+  let reachedTopCrown = false;
+  let releasedStep3 = false;
+  for (let i = 0; i < 180; i++) {
+    const p = world.player;
+    let input: InputState = NO_INPUT;
+    if (i === 0) {
+      input = { held: true, justPressed: true, justReleased: false };
+    } else if (p.hookId === h2.id) {
+      if (p.vx > 40 && p.vy < -260) {
+        releasedStep3 = true;
+        input = { held: false, justPressed: false, justReleased: true };
+      } else {
+        input = { held: true, justPressed: false, justReleased: false };
+      }
+    } else if (!releasedStep3 && !p.grounded && p.y > 5.0 * 48) {
+      input = { held: true, justPressed: false, justReleased: false };
+    }
+    stepSimulation(world, 1 / 60, input);
+    if (p.grounded && Math.abs(p.y + p.h - 5.0 * 48) < 2 && p.x > 11.5 * 48) {
+      reachedTopCrown = true;
+      break;
+    }
+  }
+  assert.equal(reachedTopCrown, true, 'Player must be able to climb onto Level 3 top-right crown ledge');
+});
+
 

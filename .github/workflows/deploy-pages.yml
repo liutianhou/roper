@@ -36,16 +36,24 @@ jobs:
             npm install
           fi
 
-      - name: Build production bundle
-        run: npm run build
-        env:
-          VITE_BASE_PATH: "./"
-
-      - name: Ensure .nojekyll exists
-        run: touch dist/.nojekyll
-
       - name: Setup Pages
+        id: pages
         uses: actions/configure-pages@v5
+
+      - name: Build production bundle
+        run: |
+          BASE_PATH="${{ steps.pages.outputs.base_path }}"
+          if [ -n "$BASE_PATH" ]; then
+            BASE_PATH="${BASE_PATH%/}/"
+          else
+            BASE_PATH="./"
+          fi
+          VITE_BASE_PATH="$BASE_PATH" npm run build
+
+      - name: Prepare Pages static files
+        run: |
+          touch dist/.nojekyll
+          cp dist/index.html dist/404.html
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
