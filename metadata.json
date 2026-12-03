@@ -1,0 +1,6 @@
+{
+  "name": "ROPER · 绳索跑酷",
+  "description": "一款致敬经典极简一指绳索摆荡动作游戏 Roper 的 2D 物理跑酷复刻版，包含 12 个手工关卡、绳索摆荡物理、弹簧板与碎裂平台。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
